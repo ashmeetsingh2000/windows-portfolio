@@ -92,11 +92,20 @@ const DesktopSkills = () => {
     };
   }, [allTechs, domains.length]);
 
-  /* Max tech count across domains for bar chart scaling */
-  const maxDomainTechCount = useMemo(
-    () => Math.max(...domains.map((d) => countTechnologies(d))),
-    [domains]
-  );
+  /* Pre-compute domain metrics for the Performance tab to avoid per-render tree traversals */
+  const domainPerformanceData = useMemo(() => {
+    const data = domains.map((group, i) => {
+      const techs = flattenTechnologies(group);
+      return {
+        group,
+        techs,
+        techCount: techs.length,
+        colorClass: BAR_COLORS[i % BAR_COLORS.length],
+      };
+    });
+    const maxCount = Math.max(...data.map((d) => d.techCount), 0);
+    return { domains: data, maxCount };
+  }, [domains]);
 
   /* ── Toggle handlers ── */
   const toggleGroup = useCallback((id) => {
@@ -403,29 +412,25 @@ const DesktopSkills = () => {
      RENDER: Performance Tab
      ════════════════════════════ */
   const renderPerformanceTab = () => {
-    const coreCount = allTechs.filter((t) => t.status === 'core').length;
-    const familiarCount = allTechs.filter((t) => t.status === 'familiar').length;
-    const learningCount = allTechs.filter((t) => t.status === 'learning').length;
-
     return (
       <div className={styles.performanceContainer}>
         <div className={styles.perfSummary}>
           <div className={styles.perfCard}>
-            <span className={styles.perfCardValue}>{coreCount}</span>
+            <span className={styles.perfCardValue}>{stats.core}</span>
             <span className={styles.perfCardLabel}>Core (Running)</span>
           </div>
           <div className={styles.perfCard}>
-            <span className={styles.perfCardValue}>{familiarCount}</span>
+            <span className={styles.perfCardValue}>{stats.familiar}</span>
             <span className={styles.perfCardLabel}>Familiar (Standby)</span>
           </div>
         </div>
 
         <div className={styles.perfDomains}>
-          {domains.map((group, i) => {
-            const techCount = countTechnologies(group);
-            const techs = flattenTechnologies(group);
-            const pct = maxDomainTechCount > 0 ? (techCount / maxDomainTechCount) * 100 : 0;
-            const colorClass = BAR_COLORS[i % BAR_COLORS.length];
+          {domainPerformanceData.domains.map(({ group, techs, techCount, colorClass }) => {
+            const pct =
+              domainPerformanceData.maxCount > 0
+                ? (techCount / domainPerformanceData.maxCount) * 100
+                : 0;
 
             return (
               <div key={group.id} className={styles.perfDomainRow}>
